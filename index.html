@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clinical HUD - Patient PASIEN_F34_55</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        clinical: {
+                            bg: '#05070a',
+                            card: '#0d1117',
+                            accent: '#00f2ff',
+                            urgent: '#facc15',
+                            danger: '#ff2e2e',
+                            success: '#00ff9d',
+                            glass: 'rgba(13, 17, 23, 0.7)',
+                        }
+                    },
+                    fontFamily: {
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                        sans: ['Outfit', 'sans-serif'],
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'glow': 'glow 2s ease-in-out infinite alternate',
+                    },
+                    keyframes: {
+                        glow: {
+                            '0%': { boxShadow: '0 0 5px rgba(0, 242, 255, 0.2)' },
+                            '100%': { boxShadow: '0 0 20px rgba(0, 242, 255, 0.6)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #05070a;
+            color: #e2e8f0;
+            font-family: 'Outfit', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        .hud-border {
+            border: 1px solid rgba(0, 242, 255, 0.3);
+            box-shadow: inset 0 0 15px rgba(0, 242, 255, 0.05);
+        }
+
+        .neon-red-btn {
+            border: 1px solid #ff2e2e;
+            color: #ff2e2e;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            font-weight: 700;
+        }
+
+        .neon-red-btn:hover {
+            background: rgba(255, 46, 46, 0.1);
+            box-shadow: 0 0 15px rgba(255, 46, 46, 0.4);
+        }
+
+        .glass-morphism {
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            background: rgba(0, 0, 0, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .card-container {
+            height: calc(100vh - 180px);
+            margin-top: 80px;
+            margin-bottom: 100px;
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: #00f2ff #0d1117;
+        }
+
+        .card-container::-webkit-scrollbar {
+            width: 4px;
+        }
+        .card-container::-webkit-scrollbar-thumb {
+            background: #00f2ff;
+        }
+
+        .module-card {
+            display: none;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+        }
+
+        .module-card.active {
+            display: block;
+            opacity: 1;
+        }
+
+        .nav-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: rgba(0, 242, 255, 0.2);
+            transition: all 0.3s ease;
+        }
+
+        .nav-dot.active {
+            background: #00f2ff;
+            box-shadow: 0 0 10px #00f2ff;
+            transform: scale(1.3);
+        }
+
+        .accordion-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+        }
+
+        .accordion-open .accordion-content {
+            max-height: 500px;
+        }
+        
+        .bento-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
+        }
+
+        /* Scanline effect */
+        .scanline {
+            width: 100%;
+            height: 2px;
+            background: rgba(0, 242, 255, 0.1);
+            position: fixed;
+            top: 0;
+            z-index: 10000;
+            pointer-events: none;
+            animation: scan 8s linear infinite;
+        }
+
+        @keyframes scan {
+            0% { top: 0; }
+            100% { top: 100%; }
+        }
+    </style>
+</head>
+<body class="antialiased">
+    <div class="scanline"></div>
+
+    <!-- HEADER: ANTI-COLLISION ARCHITECTURE -->
+    <header class="fixed top-0 left-0 w-full h-20 px-6 flex justify-between items-center z-[9998] bg-black/60 backdrop-blur-md border-b border-white/5">
+        <!-- Left Header Data -->
+        <div class="flex flex-col">
+            <div class="flex items-center gap-3">
+                <span class="font-mono text-xs text-clinical-accent tracking-tighter">PATIENT ID</span>
+                <h1 class="font-mono text-xl font-bold text-white tracking-widest">PASIEN_F34_55</h1>
+            </div>
+            <div class="flex items-center gap-3">
+                <span class="font-mono text-xs text-clinical-urgent tracking-tighter">TRIAGE STATUS</span>
+                <span class="font-bold text-clinical-urgent">P2 (Kuning / Urgent)</span>
+            </div>
+        </div>
+
+        <!-- Right Header Data -->
+        <div class="flex items-center gap-[30px]">
+            <div class="text-right">
+                <div class="font-mono text-xs text-clinical-accent/60 tracking-widest uppercase">Elapsed Time</div>
+                <div id="elapsed-timer" class="font-mono text-2xl font-bold text-white">00:24:12</div>
+            </div>
+            <button onclick="terminateSession()" class="neon-red-btn px-6 py-2 text-sm">
+                TERMINATE SESSION
+            </button>
+        </div>
+    </header>
+
+    <!-- CONTENT CARDS (SINGLE PAGE PER CARD) -->
+    <main class="card-container px-6">
+        <!-- [01] ACUTE TRIAGE -->
+        <section id="card-0" class="module-card active">
+            <div class="mb-6">
+                <span class="font-mono text-clinical-accent">[01]</span>
+                <h2 class="inline ml-2 text-3xl font-bold tracking-tight uppercase">Acute Triage</h2>
+            </div>
+            <div class="bento-grid">
+                <div class="col-span-full lg:col-span-2 p-6 bg-clinical-card/50 hud-border rounded-xl">
+                    <h3 class="text-clinical-accent font-bold mb-4 uppercase tracking-wider">Clinical Presentation</h3>
+                    <p class="text-xl leading-relaxed text-slate-300">
+                        Patient presents with <span class="text-clinical-danger font-bold underline">Hypertensive Urgency (208/141 mmHg)</span> and <span class="text-clinical-urgent">Severe Hyperglycemia (GDA 555 mg/dL)</span>. Secondary symptoms include persistent nausea/vomiting (>3x/day), epigastric tenderness, and localized swelling/pain on the right leg following a wasp sting 4 days prior.
+                    </p>
+                </div>
+                <div class="p-6 bg-clinical-card/50 hud-border rounded-xl border-l-4 border-l-clinical-danger">
+                    <h3 class="text-clinical-danger font-bold mb-2 uppercase text-xs">Vitals Critical</h3>
+                    <div class="space-y-4">
+                        <div class="flex justify-between items-end border-b border-white/10 pb-2">
+                            <span class="text-sm opacity-60">BP</span>
+                            <span class="text-2xl font-mono font-bold text-clinical-danger">208/141</span>
+                        </div>
+                        <div class="flex justify-between items-end border-b border-white/10 pb-2">
+                            <span class="text-sm opacity-60">GDA</span>
+                            <span class="text-2xl font-mono font-bold text-clinical-urgent">555 <span class="text-xs">mg/dL</span></span>
+                        </div>
+                        <div class="flex justify-between items-end border-b border-white/10 pb-2">
+                            <span class="text-sm opacity-60">Temp</span>
+                            <span class="text-2xl font-mono font-bold">37.8°C</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="p-6 bg-clinical-card/50 hud-border rounded-xl">
+                    <h3 class="text-clinical-accent font-bold mb-4 uppercase text-xs">Monitoring Requirements</h3>
+                    <ul class="space-y-3 text-sm font-mono">
+                        <li class="flex gap-2"><span class="text-clinical-accent">▶</span> GDA Every 1 Hour</li>
+                        <li class="flex gap-2"><span class="text-clinical-accent">▶</span> BP/MAP Every 15 Min</li>
+                        <li class="flex gap-2"><span class="text-clinical-accent">▶</span> Neurological GCS Q2H</li>
+                        <li class="flex gap-2"><span class="text-clinical-accent">▶</span> Urine Output Target >0.5cc</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- [02] DIAGNOSTIC MAP -->
+        <section id="card-1" class="module-card">
+            <div class="mb-6">
+                <span class="font-mono text-clinical-accent">[02]</span>
+                <h2 class="inline ml-2 text-3xl font-bold tracking-tight uppercase">Diagnostic Map</h2>
+            </div>
+            <div class="space-y-4">
+                <div class="bg-clinical-card/50 hud-border rounded-lg overflow-hidden cursor-pointer group" onclick="toggleAccordion(this)">
+                    <div class="p-5 flex justify-between items-center group-hover:bg-clinical-accent/5">
+                        <span class="text-xl font-bold tracking-wide">Hypertensive Urgency</span>
+                        <span class="text-clinical-accent opacity-50">CLICK FOR RATIONALE</span>
+                    </div>
+                    <div class="accordion-content px-5 pb-5">
+                        <div class="p-4 bg-black/40 rounded-lg border-l-2 border-clinical-urgent">
+                            <span class="text-clinical-urgent font-bold block mb-1">Dasar Penegakan Diagnosis:</span>
+                            <p class="text-slate-400">Based on blood pressure of 208/141 mmHg without acute target organ damage symptoms (shortness of breath, chest pain, neurological deficits).</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-clinical-card/50 hud-border rounded-lg overflow-hidden cursor-pointer group" onclick="toggleAccordion(this)">
+                    <div class="p-5 flex justify-between items-center group-hover:bg-clinical-accent/5">
+                        <span class="text-xl font-bold tracking-wide">DM Type 2 Uncontrolled (Hyperglycemic State)</span>
+                        <span class="text-clinical-accent opacity-50">CLICK FOR RATIONALE</span>
+                    </div>
+                    <div class="accordion-content px-5 pb-5">
+                        <div class="p-4 bg-black/40 rounded-lg border-l-2 border-clinical-urgent">
+                            <span class="text-clinical-urgent font-bold block mb-1">Dasar Penegakan Diagnosis:</span>
+                            <p class="text-slate-400">Based on GDA of 555 mg/dL, irregular Metformin use, and complaints of nausea and vomiting indicating severe metabolic derangement.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-clinical-card/50 hud-border rounded-lg overflow-hidden cursor-pointer group" onclick="toggleAccordion(this)">
+                    <div class="p-5 flex justify-between items-center group-hover:bg-clinical-accent/5">
+                        <span class="text-xl font-bold tracking-wide">Vulnus Ictum (Wasp Sting)</span>
+                        <span class="text-clinical-accent opacity-50">CLICK FOR RATIONALE</span>
+                    </div>
+                    <div class="accordion-content px-5 pb-5">
+                        <div class="p-4 bg-black/40 rounded-lg border-l-2 border-clinical-urgent">
+                            <span class="text-clinical-urgent font-bold block mb-1">Dasar Penegakan Diagnosis:</span>
+                            <p class="text-slate-400">History of wasp sting 4 days prior, with pain and local swelling on the right leg. Potential trigger for SIRS response.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-clinical-card/50 hud-border rounded-lg overflow-hidden cursor-pointer group" onclick="toggleAccordion(this)">
+                    <div class="p-5 flex justify-between items-center group-hover:bg-clinical-accent/5">
+                        <span class="text-xl font-bold tracking-wide">Dyspepsia Syndrome</span>
+                        <span class="text-clinical-accent opacity-50">CLICK FOR RATIONALE</span>
+                    </div>
+                    <div class="accordion-content px-5 pb-5">
+                        <div class="p-4 bg-black/40 rounded-lg border-l-2 border-clinical-urgent">
+                            <span class="text-clinical-urgent font-bold block mb-1">Dasar Penegakan Diagnosis:</span>
+                            <p class="text-slate-400">Complaints of nausea, vomiting >3 times/day, and tenderness in the epigastric area. Differential with Diabetic Gastroparesis.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="mt-8 p-6 bg-clinical-accent/5 hud-border rounded-xl">
+                <h3 class="text-clinical-accent font-bold mb-4 uppercase text-xs">Diagnostic Plan Orders</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm font-mono">
+                    <div class="p-3 bg-black/20 border border-white/5">CBC (Leukocytosis Eval)</div>
+                    <div class="p-3 bg-black/20 border border-white/5">ABG & Urine Ketones (DKA/HHS Screen)</div>
+                    <div class="p-3 bg-black/20 border border-white/5">Serum Electrolytes (K+ focus)</div>
+                    <div class="p-3 bg-black/20 border border-white/5">Serum Urea/Creatinine (AKI Eval)</div>
+                    <div class="p-3 bg-black/20 border border-white/5">12-Lead ECG (HHD/Ischemia)</div>
+                    <div class="p-3 bg-black/20 border border-white/5">HbA1c (Chronic Control)</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- [03] PHARMA PROTOCOL -->
+        <section id="card-2" class="module-card">
+            <div class="mb-6">
+                <span class="font-mono text-clinical-accent">[03]</span>
+                <h2 class="inline ml-2 text-3xl font-bold tracking-tight uppercase">Pharma Protocol</h2>
+            </div>
+            <div class="overflow-x-auto hud-border rounded-xl bg-clinical-card/50">
+                <table class="w-full text-left font-mono text-sm">
+                    <thead class="bg-white/5 border-b border-white/10 text-clinical-accent uppercase">
+                        <tr>
+                            <th class="p-4">Generic Name</th>
+                            <th class="p-4">Dosage</th>
+                            <th class="p-4">Route</th>
+                            <th class="p-4">MIMS / Regimen Target</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5">
+                        <tr>
+                            <td class="p-4 font-bold text-white">Insulin Regular</td>
+                            <td class="p-4 text-clinical-urgent">12 IU (Stat)</td>
+                            <td class="p-4 uppercase">SC</td>
+                            <td class="p-4 text-xs opacity-70">Sliding Scale for GDA >400 mg/dL. Re-eval Q2H.</td>
+                        </tr>
+                        <tr>
+                            <td class="p-4 font-bold text-white">Ondansetron</td>
+                            <td class="p-4">4 mg</td>
+                            <td class="p-4 uppercase">IV</td>
+                            <td class="p-4 text-xs opacity-70">Slow Bolus Q8H. Control emesis & dehydration risk.</td>
+                        </tr>
+                        <tr>
+                            <td class="p-4 font-bold text-white">NaCl 0.9%</td>
+                            <td class="p-4">500 ml</td>
+                            <td class="p-4 uppercase">IV Drip</td>
+                            <td class="p-4 text-xs opacity-70">20 tpm Macro. Maintenance rehydration.</td>
+                        </tr>
+                        <tr>
+                            <td class="p-4 font-bold text-white">Diphenhydramine</td>
+                            <td class="p-4">10 mg</td>
+                            <td class="p-4 uppercase">IV</td>
+                            <td class="p-4 text-xs opacity-70">Statim. H1 blocker for localized inflammation.</td>
+                        </tr>
+                        <tr>
+                            <td class="p-4 font-bold text-white">Paracetamol</td>
+                            <td class="p-4">500 mg</td>
+                            <td class="p-4 uppercase">PO</td>
+                            <td class="p-4 text-xs opacity-70">Q8H. Non-NSAID analgesic for Step 1 WHO ladder.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="p-5 bg-clinical-danger/10 border border-clinical-danger/30 rounded-xl">
+                    <h4 class="text-clinical-danger font-bold uppercase text-xs mb-3">Critical Alert: Nicardipine</h4>
+                    <p class="text-sm opacity-80">Nicardipine 5 mg/hour IV drip titration. Max reduction 25% in first hour. TARGET BP ~160/100. Avoid rapid drop to prevent hypoperfusion.</p>
+                </div>
+                <div class="p-5 bg-clinical-accent/10 border border-clinical-accent/30 rounded-xl">
+                    <h4 class="text-clinical-accent font-bold uppercase text-xs mb-3">Critical Alert: Insulin IV</h4>
+                    <p class="text-sm opacity-80">Regular Insulin 5.5 IU Bolus + 5.5 IU/hour Drip. CONTRAINDICATED if K+ &lt; 3.3 mEq/L. Ensure electrolyte check first.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- [04] EDUCATION PLAN -->
+        <section id="card-3" class="module-card">
+            <div class="mb-6">
+                <span class="font-mono text-clinical-accent">[04]</span>
+                <h2 class="inline ml-2 text-3xl font-bold tracking-tight uppercase">Education Plan</h2>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 h-full">
+                <!-- Red Flags -->
+                <div class="flex flex-col hud-border rounded-2xl overflow-hidden bg-clinical-card/50">
+                    <div class="bg-clinical-danger/20 p-4 border-b border-clinical-danger/30">
+                        <h3 class="text-clinical-danger font-bold uppercase tracking-widest text-center">Red Flags</h3>
+                    </div>
+                    <div class="p-6 flex-grow">
+                        <p class="text-lg leading-relaxed text-slate-200">
+                            Immediately report if target organ damage symptoms appear:
+                        </p>
+                        <ul class="mt-4 space-y-3 font-mono text-sm">
+                            <li class="flex gap-3"><span class="text-clinical-danger">!!</span> Severe Chest Pain</li>
+                            <li class="flex gap-3"><span class="text-clinical-danger">!!</span> Sudden SOB</li>
+                            <li class="flex gap-3"><span class="text-clinical-danger">!!</span> Severe Headache</li>
+                            <li class="flex gap-3"><span class="text-clinical-danger">!!</span> Unilateral Weakness</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Family Orientation -->
+                <div class="flex flex-col hud-border rounded-2xl overflow-hidden bg-clinical-card/50">
+                    <div class="bg-clinical-urgent/20 p-4 border-b border-clinical-urgent/30">
+                        <h3 class="text-clinical-urgent font-bold uppercase tracking-widest text-center">Family Orientation</h3>
+                    </div>
+                    <div class="p-6 flex-grow">
+                        <p class="text-md leading-relaxed text-slate-200 mb-4">
+                            Patient is in a <span class="text-clinical-urgent font-bold">CRISIS STATE</span> (Simultaneous extreme glucose and BP).
+                        </p>
+                        <ul class="space-y-4 text-sm opacity-80">
+                            <li class="border-b border-white/5 pb-2 font-mono">▶ Adherence to long-term therapy</li>
+                            <li class="border-b border-white/5 pb-2 font-mono">▶ Low-sugar diet (3Js rule)</li>
+                            <li class="border-b border-white/5 pb-2 font-mono">▶ Home BP monitoring</li>
+                            <li class="border-b border-white/5 pb-2 font-mono">▶ Prevention of vital organ failure</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Follow-up -->
+                <div class="flex flex-col hud-border rounded-2xl overflow-hidden bg-clinical-card/50">
+                    <div class="bg-clinical-accent/20 p-4 border-b border-clinical-accent/30">
+                        <h3 class="text-clinical-accent font-bold uppercase tracking-widest text-center">Follow-up</h3>
+                    </div>
+                    <div class="p-6 flex-grow">
+                        <div class="mb-4 p-4 bg-black/40 border-l-2 border-clinical-accent rounded-r-lg">
+                            <span class="text-xs uppercase opacity-50 block mb-1 tracking-tighter">Inpatient Directive</span>
+                            <span class="text-sm font-bold">HCU/ICU Intensive Observation Room</span>
+                        </div>
+                        <p class="text-sm leading-relaxed text-slate-400 italic">
+                            "Mandatory regular follow-up at the Internal Medicine Clinic for adjustment of oral medication regimens (Metformin and Antihypertensives) and monitoring of swelling at the sting site."
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- FOOTER NAVIGATION (CENTERED LOCK) -->
+    <nav class="fixed bottom-[30px] left-1/2 -translate-x-1/2 z-[9999] glass-morphism px-8 py-4 rounded-full flex items-center gap-10">
+        <button onclick="changeModule(-1)" class="font-mono text-clinical-accent font-bold hover:scale-110 transition-transform flex items-center gap-2 group">
+            <span class="group-hover:-translate-x-1 transition-transform">←</span> PREVIOUS MODULE
+        </button>
+        
+        <div class="flex gap-3">
+            <div class="nav-dot active" data-id="0"></div>
+            <div class="nav-dot" data-id="1"></div>
+            <div class="nav-dot" data-id="2"></div>
+            <div class="nav-dot" data-id="3"></div>
+        </div>
+
+        <button onclick="changeModule(1)" class="font-mono text-clinical-accent font-bold hover:scale-110 transition-transform flex items-center gap-2 group">
+            NEXT MODULE <span class="group-hover:translate-x-1 transition-transform">→</span>
+        </button>
+    </nav>
+
+    <!-- TERMINATE MODAL -->
+    <div id="terminate-modal" class="hidden fixed inset-0 z-[10001] glass-morphism flex items-center justify-center p-6 text-center">
+        <div class="max-w-2xl hud-border bg-black p-12 rounded-3xl animate-pulse-slow">
+            <h2 class="text-clinical-danger font-mono text-4xl font-black mb-8 tracking-tighter">SYSTEM LOCKDOWN</h2>
+            <div class="text-clinical-success font-mono text-xl space-y-6">
+                <p>MEMORY PURGE COMPLETE.</p>
+                <p>SISTEM STERIL.</p>
+                <div class="h-px w-full bg-white/10 my-8"></div>
+                <p class="text-white text-sm opacity-60">KLIK IKON RESTART (POJOK KANAN ATAS) UNTUK SESI BARU.</p>
+            </div>
+            <button onclick="location.reload()" class="mt-12 text-clinical-accent font-mono border border-clinical-accent px-8 py-3 rounded-full hover:bg-clinical-accent hover:text-black transition-all">
+                RE-INITIALIZE HUD
+            </button>
+        </div>
+    </div>
+
+    <script>
+        let currentModule = 0;
+        const totalModules = 4;
+        const moduleCards = document.querySelectorAll('.module-card');
+        const dots = document.querySelectorAll('.nav-dot');
+
+        function changeModule(direction) {
+            const nextModule = (currentModule + direction + totalModules) % totalModules;
+            
+            // Exit animation logic could be added here
+            moduleCards[currentModule].classList.remove('active');
+            dots[currentModule].classList.remove('active');
+            
+            currentModule = nextModule;
+            
+            moduleCards[currentModule].classList.add('active');
+            dots[currentModule].classList.add('active');
+
+            // Scroll card back to top
+            document.querySelector('.card-container').scrollTop = 0;
+        }
+
+        function toggleAccordion(element) {
+            element.classList.toggle('accordion-open');
+        }
+
+        function terminateSession() {
+            document.getElementById('terminate-modal').classList.remove('hidden');
+            // Disable all other interactions
+            document.body.style.overflow = 'hidden';
+        }
+
+        // Simple Timer
+        let seconds = 1452; // Starting at 24:12 as per user design instruction context
+        setInterval(() => {
+            seconds++;
+            const h = Math.floor(seconds / 3600);
+            const m = Math.floor((seconds % 3600) / 60);
+            const s = seconds % 60;
+            document.getElementById('elapsed-timer').textContent = 
+                `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+        }, 1000);
+
+        // Keyboard Navigation
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') changeModule(1);
+            if (e.key === 'ArrowLeft') changeModule(-1);
+        });
+    </script>
+</body>
+</html>
+
